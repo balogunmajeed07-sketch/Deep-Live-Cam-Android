@@ -104,10 +104,14 @@ class FaceSwapProcessor private constructor(private val context: Context) {
         val cropTop = (sourceBounds.top - cropPadY).coerceIn(0, sourceFace.height - 1)
         val cropRight = (sourceBounds.right + cropPadX).coerceIn(cropLeft + 1, sourceFace.width)
         val cropBottom = (sourceBounds.bottom + cropPadY).coerceIn(cropTop + 1, sourceFace.height)
-        val crop = Bitmap.createBitmap(
+        val cropView = Bitmap.createBitmap(
             sourceFace, cropLeft, cropTop,
             cropRight - cropLeft, cropBottom - cropTop
         )
+        // Keep the cached source bitmap alive even when the crop spans the
+        // entire image and Android can return the original bitmap instance.
+        val crop = cropView.copy(Bitmap.Config.ARGB_8888, true)
+        if (cropView !== sourceFace) cropView.recycle()
 
         val corrected = colourCorrect(crop, targetFrame, left.toInt(), top.toInt(), width, height)
         if (corrected !== crop) crop.recycle()

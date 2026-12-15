@@ -166,7 +166,7 @@ fun MainScreen(
                                     scope.launch {
                                         try {
                                             processedFrame = faceSwapProcessor.processFaceSwap(frame) { status ->
-                                                diagnosticStatus = status
+                                                scope.launch { diagnosticStatus = status }
                                             }
                                         } finally {
                                             isProcessing.set(false)
@@ -203,6 +203,24 @@ fun MainScreen(
                         )
                     }
                 )
+            }
+
+            if (isCameraStarted) {
+                Card(
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(12.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f)
+                    )
+                ) {
+                    Text(
+                        text = "DIAGNOSTICS\n$diagnosticStatus",
+                        modifier = Modifier.padding(10.dp),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
             }
 
             // Source face thumbnail

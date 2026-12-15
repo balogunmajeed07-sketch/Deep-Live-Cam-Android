@@ -81,6 +81,7 @@ fun MainScreen(
     var isCameraStarted by remember { mutableStateOf(false) }
     var sourceFaceBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var processedFrame by remember { mutableStateOf<Bitmap?>(null) }
+    var diagnosticStatus by remember { mutableStateOf("Waiting for camera frame…") }
     var previewViewRef by remember { mutableStateOf<PreviewView?>(null) }
     val isProcessing = remember { AtomicBoolean(false) }
 
@@ -158,17 +159,22 @@ fun MainScreen(
                                 lifecycleOwner = lifecycleOwner,
                                 previewView = preview
                             ) { frame ->
+                                diagnosticStatus = "Camera frame received"
                                 if (faceSwapProcessor.hasSourceFace() &&
                                     isProcessing.compareAndSet(false, true)
                                 ) {
                                     scope.launch {
                                         try {
-                                            processedFrame =
-                                                faceSwapProcessor.processFaceSwap(frame)
+                                            processedFrame = faceSwapProcessor.processFaceSwap(frame) { status ->
+                                                diagnosticStatus = status
+                                            }
                                         } finally {
                                             isProcessing.set(false)
                                         }
                                     }
+                                }
+                                if (!faceSwapProcessor.hasSourceFace()) {
+                                    diagnosticStatus = "Camera running · Select a source face to test"
                                 }
                                 frame
                             }

@@ -46,12 +46,26 @@ class FaceSwapProcessor private constructor(private val context: Context) {
         }
     }
 
-    suspend fun processFaceSwap(targetFrame: Bitmap): Bitmap = withContext(Dispatchers.Default) {
-        val sourceFace = sourceFaceBitmap ?: return@withContext targetFrame
-        if (sourceFace.isRecycled) return@withContext targetFrame
+    suspend fun processFaceSwap(
+        targetFrame: Bitmap,
+        onDiagnostic: (String) -> Unit = {}
+    ): Bitmap = withContext(Dispatchers.Default) {
+        val sourceFace = sourceFaceBitmap ?: run {
+            onDiagnostic("No source photo loaded")
+            return@withContext targetFrame
+        }
+        if (sourceFace.isRecycled) {
+            onDiagnostic("Source photo is no longer available")
+            return@withContext targetFrame
+        }
 
+        onDiagnostic("Camera frame received · Detecting target face…")
         val faces = faceDetector.detectFaces(targetFrame)
-        if (faces.isEmpty()) return@withContext targetFrame
+        if (faces.isEmpty()) {
+            onDiagnostic("0 target faces detected · Face detector returned no results")
+            return@withContext targetFrame
+        }
+        onDiagnostic("${faces.size} target face(s) detected · Running overlay processor…")
 
         val result = targetFrame.copy(Bitmap.Config.ARGB_8888, true)
         val canvas = Canvas(result)
@@ -62,6 +76,7 @@ class FaceSwapProcessor private constructor(private val context: Context) {
                 Log.e(TAG, "Error swapping face", e)
             }
         }
+        onDiagnostic("Swap processor ran · ${faces.size} face(s) processed")
         result
     }
 

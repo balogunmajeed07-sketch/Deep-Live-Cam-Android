@@ -54,7 +54,12 @@ class CameraManager(private val context: Context) {
                         .requireLensFacing(lensFacing)
                         .build()
 
+                    // Match CameraX use cases to the actual display orientation.
+                    val targetRotation = previewView.display?.rotation
+                        ?: android.view.Surface.ROTATION_0
+
                     preview = Preview.Builder()
+                        .setTargetRotation(targetRotation)
                         .setTargetResolution(
                             android.util.Size(Constants.PREVIEW_WIDTH, Constants.PREVIEW_HEIGHT)
                         )
@@ -64,6 +69,7 @@ class CameraManager(private val context: Context) {
                         }
 
                     imageAnalyzer = ImageAnalysis.Builder()
+                        .setTargetRotation(targetRotation)
                         .setTargetResolution(
                             android.util.Size(Constants.PREVIEW_WIDTH, Constants.PREVIEW_HEIGHT)
                         )
@@ -83,7 +89,7 @@ class CameraManager(private val context: Context) {
                     )
 
                     _cameraState.value = CameraState.Running
-                    Log.d(TAG, "Camera started successfully (facing=$lensFacing)")
+                    Log.d(TAG, "Camera started successfully (facing=$lensFacing, rotation=$targetRotation)")
                 } catch (e: Exception) {
                     Log.e(TAG, "Camera bind failed", e)
                     _cameraState.value = CameraState.Error(e.message ?: "Camera bind failed")
@@ -101,8 +107,8 @@ class CameraManager(private val context: Context) {
             val bitmap = imageProxy.toBitmap()
             // Use higher resolution from Constants for better quality
             val scaledBitmap = BitmapUtils.scaleBitmap(
-                bitmap, 
-                Constants.PREVIEW_WIDTH, 
+                bitmap,
+                Constants.PREVIEW_WIDTH,
                 Constants.PREVIEW_HEIGHT,
                 highQuality = true
             )

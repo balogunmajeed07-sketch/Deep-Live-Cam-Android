@@ -30,6 +30,7 @@ class FaceSwapProcessor private constructor(private val context: Context) {
     private var sourceFaceBitmap: Bitmap? = null
     private var sourceLandmarks: Map<String, PointF>? = null
     private var sourceFaceBounds: Rect? = null
+    private var sourceMouthBitmap: Bitmap? = null
 
     suspend fun setSourceFace(bitmap: Bitmap) {
         sourceFaceBitmap?.takeIf { !it.isRecycled }?.recycle()
@@ -39,6 +40,8 @@ class FaceSwapProcessor private constructor(private val context: Context) {
         val detected = faceDetector.detectFaces(scaled).firstOrNull()
         sourceLandmarks = detected?.landmarks
         sourceFaceBounds = detected?.boundingBox
+        sourceMouthBitmap?.takeIf { !it.isRecycled }?.recycle()
+        sourceMouthBitmap = detected?.let { createMouthPatch(scaled, it.mouthContour) }
         if (detected == null) {
             Log.w(TAG, "No face detected in source image; using centered overlay fallback")
         } else {
@@ -165,6 +168,53 @@ class FaceSwapProcessor private constructor(private val context: Context) {
         overlay.recycle()
     }
 
+    private fun createMouthPatch(bitmap: Bitmap, points: List<PointF>): Bitmap? {
+        if (points.size < 4) return null
+        val left = points.minOf { it.x }
+        val top = points.minOf { it.y }
+        val right = points.maxOf { it.x }
+        val bottom = points.maxOf { it.y }
+        val padX = (right - left).coerceAtLeast(1f) * 0.35f
+        val padY = (bottom - top).coerceAtLeast(1f) * 0.8f
+        val x1 = (left - padX).toInt().coerceIn(0, bitmap.width - 1)
+        val y1 = (top - padY).toInt().coerceIn(0, bitmap.height - 1)
+        val x2 = (right + padX).toInt().coerceIn(x1 + 1, bitmap.width)
+        val y2 = (bottom + padY).toInt().coerceIn(y1 + 1, bitmap.height)
+        return Bitmap.createBitmap(bitmap, x1, y1, x2 - x1, y2 - y1)
+            .copy(Bitmap.Config.ARGB_8888, true)
+    }
+
+    private fun drawDynamicMouth(canvas: Canvas, target: DetectedFace) {
+        val sourceMouth = sourceMouthBitmap ?: return
+        if (sourceMouth.isRecycled || target.mouthContour.size < 4) return
+        val left = target.mouthContour.minOf { it.x }
+        val top = target.mouthContour.minOf { it.y }
+        val right = target.mouthContour.maxOf { it.x }
+        val bottom = target.mouthContour.maxOf { it.y }
+        val width = right - left
+        val height = bottom - top
+        if (width < 4f || height < 2f) return
+
+        val padX = width * 0.30f
+        val padY = maxOf(height * 0.65f, width * 0.06f)
+        val dst = RectF(left - padX, top - padY, right + padX, bottom + padY)
+        val patch = Bitmap.createScaledBitmap(
+            sourceMouth, dst.width().toInt().coerceAtLeast(1),
+            dst.height().toInt().coerceAtLeast(1), true
+        )
+        val mask = createFeatheredMask(patch.width, patch.height)
+        val maskPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN)
+        }
+        Canvas(patch).drawBitmap(mask, 0f, 0f, maskPaint)
+        canvas.drawBitmap(
+            patch, null, dst,
+            Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply { alpha = 235 }
+        )
+        patch.recycle()
+        mask.recycle()
+    }
+
     private fun drawBoundingBoxFallback(
         canvas: Canvas,
         sourceFace: Bitmap,
@@ -280,6 +330,8 @@ class FaceSwapProcessor private constructor(private val context: Context) {
         sourceFaceBitmap = null
         sourceLandmarks = null
         sourceFaceBounds = null
+        sourceMouthBitmap?.takeIf { !it.isRecycled }?.recycle()
+        sourceMouthBitmap = null
     }
 
     fun release() {

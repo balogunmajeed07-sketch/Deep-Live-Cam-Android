@@ -8,7 +8,6 @@ import android.util.Log
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.face.Face
 import com.google.mlkit.vision.face.FaceDetection
-import com.google.mlkit.vision.face.FaceContour
 import com.google.mlkit.vision.face.FaceDetectorOptions
 import com.google.mlkit.vision.face.FaceLandmark
 import kotlinx.coroutines.tasks.await
@@ -53,12 +52,10 @@ class FaceDetector private constructor(context: Context) {
     }
 
     private fun extractMouthContour(face: Face): List<PointF> {
-        val types = listOf(
-            FaceContour.UPPER_LIP_TOP,
-            FaceContour.UPPER_LIP_BOTTOM,
-            FaceContour.LOWER_LIP_TOP,
-            FaceContour.LOWER_LIP_BOTTOM
-        )
+        // ML Kit FaceContour contour type IDs: upper lip top/bottom,
+        // lower lip top/bottom. Using the documented IDs avoids requiring
+        // a compile-time reference to the FaceContour constants class.
+        val types = listOf(8, 9, 10, 11)
         return types.flatMap { type -> face.getContour(type)?.points ?: emptyList() }
     }
 

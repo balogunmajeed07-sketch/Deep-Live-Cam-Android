@@ -18,6 +18,7 @@ class FaceDetector private constructor(context: Context) {
         val options = FaceDetectorOptions.Builder()
             .setPerformanceMode(FaceDetectorOptions.PERFORMANCE_MODE_ACCURATE)  // Changed to ACCURATE
             .setLandmarkMode(FaceDetectorOptions.LANDMARK_MODE_ALL)
+            .setContourMode(FaceDetectorOptions.CONTOUR_MODE_ALL)
             .setClassificationMode(FaceDetectorOptions.CLASSIFICATION_MODE_NONE)
             .setMinFaceSize(0.10f)  // Lowered from 0.15 to detect smaller faces
             .enableTracking()
@@ -39,6 +40,7 @@ class FaceDetector private constructor(context: Context) {
                     confidence = 1.0f,
                     trackingId = face.trackingId,
                     landmarks = extractLandmarks(face),
+                    mouthContour = extractMouthContour(face),
                     headEulerAngleY = face.headEulerAngleY,
                     headEulerAngleZ = face.headEulerAngleZ
                 )
@@ -47,6 +49,14 @@ class FaceDetector private constructor(context: Context) {
             Log.e(TAG, "Face detection failed", e)
             emptyList()
         }
+    }
+
+    private fun extractMouthContour(face: Face): List<PointF> {
+        // ML Kit FaceContour contour type IDs: upper lip top/bottom,
+        // lower lip top/bottom. Using the documented IDs avoids requiring
+        // a compile-time reference to the FaceContour constants class.
+        val types = listOf(8, 9, 10, 11)
+        return types.flatMap { type -> face.getContour(type)?.points ?: emptyList() }
     }
 
     private fun extractLandmarks(face: Face): Map<String, PointF> {
@@ -90,6 +100,7 @@ data class DetectedFace(
     val confidence: Float,
     val trackingId: Int? = null,
     val landmarks: Map<String, PointF>,
+    val mouthContour: List<PointF> = emptyList(),
     val headEulerAngleY: Float,
     val headEulerAngleZ: Float
 ) {

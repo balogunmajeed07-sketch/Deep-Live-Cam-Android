@@ -15,8 +15,8 @@ object Constants {
     // Image Processing - Balanced for Moto G 2025 (Snapdragon 4 Gen 2)
     const val MAX_INPUT_WIDTH = 1920  // Back to higher res for quality
     const val MAX_INPUT_HEIGHT = 1920
-    const val PREVIEW_WIDTH = 1280  // Back to 1280 for better quality
-    const val PREVIEW_HEIGHT = 960   // Back to 960 (4:3 ratio better for faces)
+    const val PREVIEW_WIDTH = 640  // Lower analysis resolution for smoother processing on entry-level phones
+    const val PREVIEW_HEIGHT = 480   // 4:3 ratio; reduces per-frame bitmap workload
     const val MODEL_INPUT_SIZE = 128  // Face swap model input
     const val ENHANCEMENT_INPUT_SIZE = 512  // Face enhancement (if enabled)
     

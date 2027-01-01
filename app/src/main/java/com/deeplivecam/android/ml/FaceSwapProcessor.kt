@@ -163,6 +163,10 @@ class FaceSwapProcessor private constructor(private val context: Context) {
             Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
         )
 
+        // Apply the live mouth contour AFTER the face overlay; otherwise the
+        // source-face bitmap covers the animated mouth patch completely.
+        drawDynamicMouth(canvas, target)
+
         corrected.recycle()
         mask.recycle()
         overlay.recycle()

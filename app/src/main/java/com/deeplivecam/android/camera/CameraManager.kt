@@ -2,6 +2,7 @@ package com.deeplivecam.android.camera
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.Matrix
 import android.util.Log
 import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
@@ -105,15 +106,28 @@ class CameraManager(private val context: Context) {
     private fun processFrame(imageProxy: ImageProxy) {
         try {
             val bitmap = imageProxy.toBitmap()
-            // Use higher resolution from Constants for better quality
+            // ImageProxy.toBitmap() does not apply CameraX's rotation metadata.
+            // Rotate the analysis frame before scaling and face processing.
+            val rotationDegrees = imageProxy.imageInfo.rotationDegrees
+            val uprightBitmap = if (rotationDegrees != 0) {
+                val matrix = Matrix().apply { postRotate(rotationDegrees.toFloat()) }
+                Bitmap.createBitmap(
+                    bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true
+                ).also { rotated ->
+                    if (rotated !== bitmap) bitmap.recycle()
+                }
+            } else {
+                bitmap
+            }
+            // Use higher resolution from Constants for better quality.
             val scaledBitmap = BitmapUtils.scaleBitmap(
-                bitmap,
+                uprightBitmap,
                 Constants.PREVIEW_WIDTH,
                 Constants.PREVIEW_HEIGHT,
                 highQuality = true
             )
-            if (scaledBitmap !== bitmap) {
-                bitmap.recycle()
+            if (scaledBitmap !== uprightBitmap) {
+                uprightBitmap.recycle()
             }
 
             val processedBitmap = frameProcessor?.invoke(scaledBitmap)
